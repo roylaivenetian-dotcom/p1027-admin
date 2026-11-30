@@ -83,7 +83,7 @@ export function LeavePanel({
 
   return (
     <section className={`leave-board${firstDay ? ' leave-open' : ''}`}>
-      <MonthNav year={year} month={month} onChange={onMonthChange} />
+      <MonthNav year={year} month={month} onChange={onMonthChange} updateKinds={['leave']} />
 
       <article className="leave-summary-panel">
         <header className="leave-summary-head">

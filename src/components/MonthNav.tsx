@@ -13,6 +13,8 @@ interface Props {
   year: number
   month: number
   onChange: (year: number, month: number) => void
+  /** Which Grok feed buttons to show for this tab (food summary vs leave). */
+  updateKinds?: FeedJobKind[]
 }
 
 type JobUi = {
@@ -32,7 +34,7 @@ function statusLabel(job: JobUi | null, idle: string): string {
   return idle
 }
 
-export function MonthNav({ year, month, onChange }: Props) {
+export function MonthNav({ year, month, onChange, updateKinds = ['food', 'leave'] }: Props) {
   const [foodJob, setFoodJob] = useState<JobUi | null>(null)
   const [leaveJob, setLeaveJob] = useState<JobUi | null>(null)
   const [busy, setBusy] = useState<FeedJobKind | null>(null)
@@ -91,8 +93,18 @@ export function MonthNav({ year, month, onChange }: Props) {
     }
   }
 
+  const showFood = updateKinds.includes('food')
+  const showLeave = updateKinds.includes('leave')
   const foodBusy = busy === 'food' || foodJob?.status === 'pending' || foodJob?.status === 'running'
   const leaveBusy = busy === 'leave' || leaveJob?.status === 'pending' || leaveJob?.status === 'running'
+  const hintTarget =
+    showFood && showLeave
+      ? 'orders / leave'
+      : showFood
+        ? 'orders'
+        : showLeave
+          ? 'leave'
+          : 'feed'
 
   return (
     <header className="month-nav">
@@ -136,42 +148,50 @@ export function MonthNav({ year, month, onChange }: Props) {
         })}
       </div>
 
-      <div className="month-nav-actions">
-        <button
-          type="button"
-          className="btn-primary month-update-btn"
-          disabled={foodBusy}
-          onClick={() => void queue('food')}
-        >
-          {foodBusy ? 'Updating food…' : `Update food · ${monthLabel}`}
-        </button>
-        <button
-          type="button"
-          className="btn-primary month-update-btn"
-          disabled={leaveBusy}
-          onClick={() => void queue('leave')}
-        >
-          {leaveBusy ? 'Updating leave…' : `Update leave · ${monthLabel}`}
-        </button>
-      </div>
+      {(showFood || showLeave) && (
+        <div className="month-nav-actions">
+          {showFood && (
+            <button
+              type="button"
+              className="btn-primary month-update-btn"
+              disabled={foodBusy}
+              onClick={() => void queue('food')}
+            >
+              {foodBusy ? 'Updating food…' : `Update food · ${monthLabel}`}
+            </button>
+          )}
+          {showLeave && (
+            <button
+              type="button"
+              className="btn-primary month-update-btn"
+              disabled={leaveBusy}
+              onClick={() => void queue('leave')}
+            >
+              {leaveBusy ? 'Updating leave…' : `Update leave · ${monthLabel}`}
+            </button>
+          )}
+        </div>
+      )}
 
       <div className="month-nav-status" aria-live="polite">
-        {foodJob && (
+        {showFood && foodJob && (
           <p className={`month-job-status status-${foodJob.status}`}>
             Food: {statusLabel(foodJob, '')}
             {foodJob.jobId ? ` · job ${foodJob.jobId}` : ''}
           </p>
         )}
-        {leaveJob && (
+        {showLeave && leaveJob && (
           <p className={`month-job-status status-${leaveJob.status}`}>
             Leave: {statusLabel(leaveJob, '')}
             {leaveJob.jobId ? ` · job ${leaveJob.jobId}` : ''}
           </p>
         )}
         {localError && <p className="menu-error">{localError}</p>}
-        <p className="form-hint month-job-hint">
-          Queues Grok bot for {monthLabel} WhatsApp → orders / leave. Status updates when the job finishes.
-        </p>
+        {(showFood || showLeave) && (
+          <p className="form-hint month-job-hint">
+            Queues Grok bot for {monthLabel} WhatsApp → {hintTarget}. Status updates when the job finishes.
+          </p>
+        )}
       </div>
     </header>
   )
