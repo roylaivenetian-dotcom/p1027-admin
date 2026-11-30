@@ -91,16 +91,32 @@ export function buildOrderDoc(payload: UpsertOrderPayload, menu: MenuItem[]): im
     extras: payload.extras ?? [],
     onMenu: priced.onMenu,
     amount: priced.onMenu ? priced.amount : 0,
-    remark: payload.remark ?? (priced.onMenu ? null : '未計價'),
+    remark: payload.remark ?? (priced.onMenu ? null : '唔喺午餐餐單'),
     sourceJid: payload.sourceJid ?? null,
     sourceMessageId: payload.sourceMessageId ?? null,
     updatedAt: now,
   }
 }
 
-/** Shorten verbose feed remarks for UI, e.g. matched menuPhotos/menu_2026-11-02_… → matched menu · 11-02 */
-export function shortenRemark(remark: string | null | undefined): string | null {
+/** True when remark is only a successful menu-photo match audit note (hide on UI). */
+export function isMatchOnlyRemark(remark: string | null | undefined): boolean {
+  if (!remark?.trim()) return false
+  const s = remark.trim()
+  return (
+    /^matched\s+menu(\s*·|\s+Photos\/)/i.test(s) ||
+    /^covering\s+menuPhotos\//i.test(s) ||
+    /^menu\s*·\s*\d{2}-\d{2}$/i.test(s) ||
+    /^menuPhotos\/menu_/i.test(s)
+  )
+}
+
+/** Display remarks: keep off-menu / mismatch notes; drop match-only audit text. */
+export function displayRemark(
+  remark: string | null | undefined,
+  opts?: { onMenu?: boolean },
+): string | null {
   if (!remark?.trim()) return null
+  if (opts?.onMenu !== false && isMatchOnlyRemark(remark)) return null
   let s = remark.trim()
   s = s.replace(
     /matched\s+menuPhotos\/menu_(\d{4})-(\d{2})-(\d{2})(?:_\d+)?/gi,
@@ -111,8 +127,11 @@ export function shortenRemark(remark: string | null | undefined): string | null 
     (_m, _y, mo, day) => `matched menu · ${mo}-${day}`,
   )
   s = s.replace(/menuPhotos\/menu_(\d{4})-(\d{2})-(\d{2})(?:_\d+)?/gi, (_m, _y, mo, day) => `menu · ${mo}-${day}`)
+  if (isMatchOnlyRemark(s)) return null
   return s
 }
+
+const OFF_MENU_REMARK = '唔喺午餐餐單'
 
 export function formatOrderLine(order: FoodOrderView): string {
   const d = order.date.slice(8, 10) + '/' + order.date.slice(5, 7)
@@ -121,11 +140,20 @@ export function formatOrderLine(order: FoodOrderView): string {
   if (order.drink) parts.push(`+ ${order.drink}`)
   if (order.extras.length) parts.push(order.extras.join(', '))
   const dish = parts.join(' ')
-  const remark = shortenRemark(order.remark)
-  if (order.status === 'unpriced' || !order.onMenu) {
-    const r = remark && remark.includes('未計價') ? remark : [remark, '未計價'].filter(Boolean).join(', ')
-    return `${d} ${dish}${r ? `, ${r}` : ', 未計價'}`
+  const priced = order.onMenu && order.status !== 'unpriced' && order.amount > 0
+  if (!priced) {
+    // Off-menu: orange via .unpriced; never $50
+    const remark = displayRemark(order.remark, { onMenu: false })
+    const r =
+      remark && /(唔喺午餐餐單|唔喺固定菜單|唔喺套餐|未計價)/.test(remark)
+        ? remark.includes('唔喺午餐餐單')
+          ? remark
+          : remark.replace(/未計價|唔喺固定菜單|唔喺套餐/g, OFF_MENU_REMARK)
+        : OFF_MENU_REMARK
+    return `${d} ${dish}, ${r}`
   }
+  // On-menu: no match-audit trailing text; keep only real notes (e.g. 暫計)
+  const remark = displayRemark(order.remark, { onMenu: true })
   const suffix = remark ? ` (${remark})` : ''
   return `${d} ${dish} - $${order.amount}${suffix}`
 }

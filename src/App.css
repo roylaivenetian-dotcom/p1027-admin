@@ -228,7 +228,8 @@ body {
 }
 
 .order-lines .unpriced {
-  color: var(--danger);
+  color: var(--danger); /* orange: off-menu / 唔喺午餐餐單 */
+  font-weight: 500;
 }
 
 .empty-week {
