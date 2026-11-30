@@ -83,14 +83,11 @@ export default function App() {
         )}
         {tab === 'menu' && (
           <MenuAdmin
-            menu={data.menu}
             photos={data.menuPhotos}
             onRefresh={data.refreshMenuData}
             onSavePhoto={data.savePhoto}
             onCloseOpenEndedBefore={data.closeOpenEndedBefore}
             onDeletePhoto={data.deletePhoto}
-            onSaveItem={data.saveItem}
-            onDeleteItem={data.deleteItem}
           />
         )}
       </main>
