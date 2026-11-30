@@ -47,7 +47,7 @@ function assertKey(req: { get: (h: string) => string | undefined }): void {
 
 function price(body: OrderBody): { onMenu: boolean; amount: number; remark: string | null } {
   if (body.onMenu === false) {
-    return { onMenu: false, amount: 0, remark: body.remark ?? '未計價' }
+    return { onMenu: false, amount: 0, remark: body.remark ?? '唔喺午餐餐單' }
   }
   if (body.amount != null && body.onMenu != null) {
     return { onMenu: body.onMenu, amount: body.amount, remark: body.remark ?? null }

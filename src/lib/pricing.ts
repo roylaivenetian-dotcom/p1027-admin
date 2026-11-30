@@ -1,4 +1,5 @@
 import type { FoodOrderView, MenuItem, UpsertOrderPayload } from '../types'
+import { OFF_MENU_REMARK, classifyOffMenu } from './menuMatch'
 
 export const MEAL_PRICE = 50
 export const SOUP_PRICE = 0
@@ -27,6 +28,8 @@ export function priceFromParts(
   menu: MenuItem[],
   onMenuOverride?: boolean,
 ): { onMenu: boolean; amount: number } {
+  const hardOff = classifyOffMenu(dish)
+  if (hardOff) return { onMenu: false, amount: 0 }
   const mealMatch = findMenuItem(menu, dish)
   const onMenu = onMenuOverride ?? Boolean(mealMatch)
   if (!onMenu) return { onMenu: false, amount: 0 }
@@ -91,7 +94,7 @@ export function buildOrderDoc(payload: UpsertOrderPayload, menu: MenuItem[]): im
     extras: payload.extras ?? [],
     onMenu: priced.onMenu,
     amount: priced.onMenu ? priced.amount : 0,
-    remark: payload.remark ?? (priced.onMenu ? null : '未計價'),
+    remark: payload.remark ?? (priced.onMenu ? null : OFF_MENU_REMARK),
     sourceJid: payload.sourceJid ?? null,
     sourceMessageId: payload.sourceMessageId ?? null,
     updatedAt: now,
@@ -106,8 +109,8 @@ export function formatOrderLine(order: FoodOrderView): string {
   if (order.extras.length) parts.push(order.extras.join(', '))
   const dish = parts.join(' ')
   if (order.status === 'unpriced' || !order.onMenu) {
-    const remark = order.remark && order.remark.includes('未計價') ? order.remark : [order.remark, '未計價'].filter(Boolean).join(', ')
-    return `${d} ${dish}${remark ? `, ${remark}` : ', 未計價'}`
+    const offLabel = order.remark?.includes(OFF_MENU_REMARK) ? order.remark : [order.remark, OFF_MENU_REMARK].filter(Boolean).join(', ')
+    return `${d} ${dish}${offLabel ? `, ${offLabel}` : `, ${OFF_MENU_REMARK}`}`
   }
   const suffix = order.remark ? ` (${order.remark})` : ''
   return `${d} ${dish} - $${order.amount}${suffix}`
