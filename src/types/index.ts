@@ -1,6 +1,10 @@
 /** Domain types aligned with whatsapp-food-feed Bot feed (see docs/food-leave-app.md). */
 
+import type { MenuWeekday } from '../lib/menuWeekday'
+
 export type MenuCategory = 'meal' | 'soup' | 'drink' | 'other'
+
+export type { MenuWeekday }
 
 export interface Person {
   id: string
@@ -17,8 +21,38 @@ export interface MenuItem {
   nameEn?: string
   category: MenuCategory
   priceHkd: number
+  /**
+   * Weekly grid column: mon–sat.
+   * Monday orders may only match dishes with weekday mon (or null = legacy unknown).
+   */
+  weekday?: MenuWeekday | null
   aliases?: string[]
   active: boolean
+  /** Present on Spark client writes */
+  writeToken?: string
+  updatedAt?: string
+}
+
+/**
+ * Firestore `menuPhotos/{id}` — dated menu photos (primary fixed menu).
+ * Spark stores JPEG as `imageDataUrl`; Blaze may also set HTTPS `imageUrl`.
+ * Grok: pick the photo whose [effectiveFrom, effectiveTo] covers the order date.
+ */
+export interface MenuPhotoDoc {
+  id: string
+  /** Inclusive start date YYYY-MM-DD (HKT) when this menu becomes active */
+  effectiveFrom: string
+  /** Inclusive end date YYYY-MM-DD, or null = open-ended */
+  effectiveTo: string | null
+  /** JPEG data URL (Spark-compatible; primary image for Grok) */
+  imageDataUrl: string | null
+  /** HTTPS URL when Cloud Storage is available */
+  imageUrl: string | null
+  contentType: string | null
+  byteLength: number | null
+  note: string | null
+  updatedAt: string
+  writeToken?: string
 }
 
 /**
@@ -43,14 +77,18 @@ export interface FoodOrderDoc {
 
 /**
  * Firestore `leaveRequests/{recordId}`
+ * Display groups: annual → "Annual leave (AL)", sick → "Sick leave (SL)"
  */
 export interface LeaveRecordDoc {
   id: string
   person: string
   /** YYYY-MM */
   month: string
+  /** annual | sick | leave | unpaid | other — UI maps annual/leave → AL, sick → SL */
   type: string
   dates: string[]
+  /** Half-day qualifier for single-date entries */
+  halfDay?: 'AM' | 'PM' | null
   note: string | null
   sourceJid: string | null
   sourceMessageId: string | null
@@ -105,6 +143,7 @@ export interface CreateLeavePayload {
   month: string
   type?: string
   dates: string[]
+  halfDay?: 'AM' | 'PM' | null
   note?: string
 }
 

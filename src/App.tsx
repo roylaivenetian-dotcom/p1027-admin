@@ -69,13 +69,27 @@ export default function App() {
         )}
         {tab === 'leave' && (
           <LeavePanel
+            year={year}
+            month={month}
+            onMonthChange={(y, m) => {
+              setYear(y)
+              setMonth(m)
+            }}
             people={data.people}
             leave={data.leave}
             onSubmit={(p) => data.createLeave(p)}
             onCancel={data.cancelLeave}
           />
         )}
-        {tab === 'menu' && <MenuAdmin menu={data.menu} onSave={data.saveMenu} />}
+        {tab === 'menu' && (
+          <MenuAdmin
+            photos={data.menuPhotos}
+            onRefresh={data.refreshMenuData}
+            onSavePhoto={data.savePhoto}
+            onCloseOpenEndedBefore={data.closeOpenEndedBefore}
+            onDeletePhoto={data.deletePhoto}
+          />
+        )}
       </main>
     </div>
   )

@@ -18,7 +18,7 @@ export function FoodBoard({ year, month, onMonthChange, people, orders }: Props)
 
   return (
     <section className="food-board">
-      <MonthNav year={year} month={month} onChange={onMonthChange} />
+      <MonthNav year={year} month={month} onChange={onMonthChange} updateKinds={['food']} />
       <div className="week-grid">
         {weeks.map((week) => {
           const weekOrders = views.filter((o) => inRange(o.date, week.start, week.end))
@@ -65,7 +65,7 @@ export function FoodBoard({ year, month, onMonthChange, people, orders }: Props)
         })}
       </div>
       <p className="board-footnote">
-        Pricing: meal HK$50 · soup free · drink +HK$5 · off-menu → 未計價 (excluded from totals). Dates{' '}
+        Pricing: meal HK$50 · soup free · drink +HK$5 · off-menu → 唔喺午餐餐單 (orange, $0, excluded). Dates{' '}
         {formatDisplayDate(`${year}-${String(month).padStart(2, '0')}-01`)} (DD/MM). Schema:{' '}
         <code>orders</code>.
       </p>

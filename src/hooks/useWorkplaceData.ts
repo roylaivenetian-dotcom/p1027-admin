@@ -4,6 +4,7 @@ import type {
   FoodOrderDoc,
   LeaveRecordDoc,
   MenuItem,
+  MenuPhotoDoc,
   Person,
   UpsertOrderPayload,
 } from '../types'
@@ -20,11 +21,18 @@ import {
   resetMockData,
 } from '../services/store'
 import {
+  closeOpenEndedMenuPhotosBefore,
+  deleteMenuItemDoc,
+  deleteMenuPhotoDoc,
   fetchLeaveForMonth,
   fetchMenu,
+  fetchMenuPhotos,
   fetchPeople,
+  saveMenuItemDoc,
+  saveMenuPhotoDoc,
   subscribeFoodOrdersMonth,
   tryGetDb,
+  type SaveMenuPhotoInput,
 } from '../services/firestoreData'
 import { firebaseConfigured, firebaseConfigSummary } from '../lib/firebase'
 import { comingMonthKey, monthKey } from '../lib/dates'
@@ -34,6 +42,7 @@ export type DataSource = 'firestore' | 'mock'
 export function useWorkplaceData(year: number, month: number) {
   const [people, setPeople] = useState<Person[]>(SEED_PEOPLE)
   const [menu, setMenu] = useState<MenuItem[]>(SEED_MENU)
+  const [menuPhotos, setMenuPhotos] = useState<MenuPhotoDoc[]>([])
   const [orders, setOrders] = useState<FoodOrderDoc[]>(MOCK_FOOD_ORDERS)
   const [leave, setLeave] = useState<LeaveRecordDoc[]>(MOCK_LEAVE)
   const [source, setSource] = useState<DataSource>('mock')
@@ -93,15 +102,57 @@ export function useWorkplaceData(year: number, month: number) {
       try {
         // Prefer orders presence; people/menu may be seeded later by the bot
         const probe = await withTimeout(
-          Promise.all([fetchPeople(db), fetchMenu(db)]),
-          4000,
+          Promise.all([fetchPeople(db), fetchMenu(db), fetchMenuPhotos(db)]),
+          12000,
         )
         if (cancelled) return
-        const [p, m] = probe
+        const [p, m, photos] = probe
         if (p.length) setPeople(p)
         if (m.length) setMenu(m)
+        setMenuPhotos(photos)
+        if (photos.length) {
+          setSource('firestore')
+          setStatus(`Live Firestore · ${firebaseConfigSummary()}`)
+        }
 
         let gotLiveOrders = false
+        let gotLiveLeave = false
+        let leaveResolved = false
+        let remoteLeave: LeaveRecordDoc[] = []
+
+        const markLive = (kind: 'orders' | 'leave') => {
+          setSource('firestore')
+          setStatus(`Live Firestore · ${firebaseConfigSummary()}`)
+          setError(null)
+          if (kind === 'orders') gotLiveOrders = true
+          if (kind === 'leave') gotLiveLeave = true
+        }
+
+        const mk = monthKey(year, month)
+        const coming = comingMonthKey()
+
+        // Leave + orders in parallel so Live never pairs with leftover mock leave
+        const leavePromise = withTimeout(
+          Promise.all([fetchLeaveForMonth(db, mk), fetchLeaveForMonth(db, coming)]),
+          12000,
+        )
+          .then((leaveRows) => {
+            if (cancelled) return
+            const byId = new Map([...leaveRows[0], ...leaveRows[1]].map((l) => [l.id, l]))
+            remoteLeave = [...byId.values()]
+            leaveResolved = true
+            if (remoteLeave.length) {
+              setLeave(remoteLeave)
+              markLive('leave')
+            } else if (gotLiveOrders) {
+              setLeave([])
+            }
+          })
+          .catch((err) => {
+            console.warn('leave fetch', err)
+            leaveResolved = true
+          })
+
         unsubOrders = subscribeFoodOrdersMonth(
           db,
           year,
@@ -109,17 +160,20 @@ export function useWorkplaceData(year: number, month: number) {
           (remoteOrders) => {
             if (cancelled) return
             if (remoteOrders.length > 0) {
-              gotLiveOrders = true
               setOrders(remoteOrders)
-              setSource('firestore')
-              setStatus(`Live Firestore · ${firebaseConfigSummary()}`)
-              setError(null)
+              markLive('orders')
+              // Drop mock leave as soon as orders prove Firestore is live
+              if (leaveResolved) setLeave(remoteLeave)
+              else setLeave([])
             } else if (!gotLiveOrders) {
-              // Empty month — keep mock for UX until bot writes
               const s = getState()
               setOrders(s.orders)
-              setSource('mock')
-              setStatus(`Firestore empty month · mock preview (${firebaseConfigSummary()})`)
+              if (!gotLiveLeave) {
+                setSource('mock')
+                setStatus(`Firestore empty month · mock preview (${firebaseConfigSummary()})`)
+              } else {
+                setStatus(`Live Firestore (leave) · orders empty · ${firebaseConfigSummary()}`)
+              }
             }
           },
           (err) => {
@@ -128,23 +182,7 @@ export function useWorkplaceData(year: number, month: number) {
           },
         )
 
-        const mk = monthKey(year, month)
-        const coming = comingMonthKey()
-        try {
-          const leaveRows = await withTimeout(
-            Promise.all([fetchLeaveForMonth(db, mk), fetchLeaveForMonth(db, coming)]),
-            4000,
-          )
-          if (!cancelled) {
-            const merged = [...leaveRows[0], ...leaveRows[1]]
-            if (merged.length) {
-              const byId = new Map(merged.map((l) => [l.id, l]))
-              setLeave([...byId.values()])
-            }
-          }
-        } catch {
-          /* leave optional */
-        }
+        await leavePromise
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e)
         if (!cancelled) applyMock(`Mock fallback · ${firebaseConfigSummary()}`, msg)
@@ -163,9 +201,48 @@ export function useWorkplaceData(year: number, month: number) {
   const cancelLeave = useCallback((id: string) => localCancelLeave(id), [])
   const saveMenu = useCallback((next: MenuItem[]) => localSaveMenu(next), [])
 
+  const refreshMenuData = useCallback(async () => {
+    const db = tryGetDb()
+    if (!db) return
+    const [m, photos] = await Promise.all([fetchMenu(db), fetchMenuPhotos(db)])
+    setMenu(m.length ? m : SEED_MENU)
+    setMenuPhotos(photos)
+  }, [])
+
+  const savePhoto = useCallback(async (input: SaveMenuPhotoInput) => {
+    const db = tryGetDb()
+    if (!db) throw new Error('Firestore not configured')
+    await saveMenuPhotoDoc(db, input)
+  }, [])
+
+  const closeOpenEndedBefore = useCallback(async (newStart: string) => {
+    const db = tryGetDb()
+    if (!db) throw new Error('Firestore not configured')
+    await closeOpenEndedMenuPhotosBefore(db, newStart)
+  }, [])
+
+  const deletePhoto = useCallback(async (id: string) => {
+    const db = tryGetDb()
+    if (!db) throw new Error('Firestore not configured')
+    await deleteMenuPhotoDoc(db, id)
+  }, [])
+
+  const saveItem = useCallback(async (item: MenuItem) => {
+    const db = tryGetDb()
+    if (!db) throw new Error('Firestore not configured')
+    await saveMenuItemDoc(db, item)
+  }, [])
+
+  const deleteItem = useCallback(async (id: string) => {
+    const db = tryGetDb()
+    if (!db) throw new Error('Firestore not configured')
+    await deleteMenuItemDoc(db, id)
+  }, [])
+
   return {
     people,
     menu,
+    menuPhotos,
     orders,
     leave,
     source,
@@ -175,6 +252,12 @@ export function useWorkplaceData(year: number, month: number) {
     createLeave,
     cancelLeave,
     saveMenu,
+    refreshMenuData,
+    savePhoto,
+    closeOpenEndedBefore,
+    deletePhoto,
+    saveItem,
+    deleteItem,
     resetMockData,
   }
 }
