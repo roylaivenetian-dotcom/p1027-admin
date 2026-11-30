@@ -509,10 +509,73 @@ body {
   color: var(--muted);
 }
 
+.menu-photo-thumb-btn {
+  padding: 0;
+  border: none;
+  cursor: zoom-in;
+  appearance: none;
+}
+
+.menu-photo-thumb-btn:hover,
+.menu-photo-thumb-btn:focus-visible {
+  outline: 2px solid #1a1a1a;
+  outline-offset: 2px;
+}
+
 .menu-photo-thumb img {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  pointer-events: none;
+}
+
+.menu-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: 1.5rem;
+  background: rgba(15, 23, 42, 0.82);
+  cursor: zoom-out;
+}
+
+.menu-lightbox-img {
+  max-width: min(96vw, 1100px);
+  max-height: min(82vh, 900px);
+  object-fit: contain;
+  background: #fff;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+  cursor: default;
+}
+
+.menu-lightbox-caption {
+  margin: 0;
+  color: #f8fafc;
+  font-size: 0.85rem;
+  text-align: center;
+}
+
+.menu-lightbox-close {
+  position: absolute;
+  top: 0.75rem;
+  right: 1rem;
+  border: none;
+  background: transparent;
+  color: #f8fafc;
+  font-size: 2rem;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0.25rem 0.5rem;
+}
+
+.menu-lightbox-close:hover,
+.menu-lightbox-close:focus-visible {
+  color: #fff;
+  outline: 1px solid #fff;
 }
 
 .menu-photo-meta {

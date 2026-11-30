@@ -39,7 +39,22 @@ export function MenuAdmin({
   const [editingId, setEditingId] = useState<string | null>(null)
   const [step, setStep] = useState<Step>('idle')
   const [pasteFocus, setPasteFocus] = useState(false)
+  const [lightbox, setLightbox] = useState<{ src: string; label: string } | null>(null)
   const pasteRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!lightbox) return
+    function onKey(e: KeyboardEvent) {
+      if (e.key === 'Escape') setLightbox(null)
+    }
+    window.addEventListener('keydown', onKey)
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      document.body.style.overflow = prev
+    }
+  }, [lightbox])
 
   const sortedPhotos = useMemo(
     () => [...photos].sort((a, b) => b.effectiveFrom.localeCompare(a.effectiveFrom)),
@@ -304,11 +319,26 @@ export function MenuAdmin({
         {sortedPhotos.map((p) => {
           const src = p.imageDataUrl || p.imageUrl
           const isActive = activeToday?.id === p.id
+          const rangeLabel = formatMenuRange(p.effectiveFrom, p.effectiveTo)
           return (
             <li key={p.id} className={isActive ? 'menu-photo-active' : undefined}>
-              <div className="menu-photo-thumb">{src ? <img src={src} alt="" /> : <span>—</span>}</div>
+              {src ? (
+                <button
+                  type="button"
+                  className="menu-photo-thumb menu-photo-thumb-btn"
+                  onClick={() => setLightbox({ src, label: rangeLabel })}
+                  aria-label={`Enlarge menu photo ${rangeLabel}`}
+                  title="Click to enlarge"
+                >
+                  <img src={src} alt="" />
+                </button>
+              ) : (
+                <div className="menu-photo-thumb">
+                  <span>—</span>
+                </div>
+              )}
               <div className="menu-photo-meta">
-                <strong>{formatMenuRange(p.effectiveFrom, p.effectiveTo)}</strong>
+                <strong>{rangeLabel}</strong>
                 {isActive && <span className="menu-active-tag">covers today</span>}
                 {p.note && <span className="form-hint">{p.note}</span>}
                 <span className="form-hint">id {p.id}</span>
@@ -325,6 +355,32 @@ export function MenuAdmin({
           )
         })}
       </ul>
+
+      {lightbox && (
+        <div
+          className="menu-lightbox"
+          role="dialog"
+          aria-modal="true"
+          aria-label={lightbox.label}
+          onClick={() => setLightbox(null)}
+        >
+          <button
+            type="button"
+            className="menu-lightbox-close"
+            aria-label="Close"
+            onClick={() => setLightbox(null)}
+          >
+            ×
+          </button>
+          <img
+            src={lightbox.src}
+            alt={lightbox.label}
+            className="menu-lightbox-img"
+            onClick={(e) => e.stopPropagation()}
+          />
+          <p className="menu-lightbox-caption">{lightbox.label} · Esc / click outside to close</p>
+        </div>
+      )}
     </section>
   )
 }
