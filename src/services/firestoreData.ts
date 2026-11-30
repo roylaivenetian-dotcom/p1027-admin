@@ -33,10 +33,81 @@ export const COLLECTIONS = {
   orders: 'orders',
   leaveRequests: 'leaveRequests',
   weeklyReports: 'weeklyReports',
+  /** Manual month update jobs from MonthNav → Grok bot */
+  feedJobs: 'feedJobs',
 } as const
 
 /** Locked food chat — same as whatsapp-food-feed FOOD_CHAT */
 export const FOOD_CHAT_JID = '85297868213-1620171799@g.us'
+
+export type FeedJobKind = 'food' | 'leave'
+export type FeedJobStatus = 'pending' | 'running' | 'done' | 'error'
+
+export type FeedJobDoc = {
+  id: string
+  kind: FeedJobKind
+  /** YYYY-MM (HKT calendar month selected in MonthNav) */
+  month: string
+  status: FeedJobStatus
+  error: string | null
+  detail: string | null
+  source: 'month-nav'
+  notifyJid: string
+  updatedAt: string
+  writeToken?: string
+}
+
+export async function createFeedJob(kind: FeedJobKind, month: string): Promise<FeedJobDoc> {
+  const db = getDb()
+  if (!db) throw new Error('Firebase not configured')
+  if (!/^\d{4}-\d{2}$/.test(month)) throw new Error('month must be YYYY-MM')
+  const writeToken = requireWriteToken()
+  const id = `feed_${kind}_${month.replace('-', '')}_${Date.now().toString(36)}`
+  const now = new Date().toISOString()
+  const data: Omit<FeedJobDoc, 'id'> = {
+    kind,
+    month,
+    status: 'pending',
+    error: null,
+    detail: null,
+    source: 'month-nav',
+    notifyJid: FOOD_CHAT_JID,
+    updatedAt: now,
+    writeToken,
+  }
+  await setDoc(doc(db, COLLECTIONS.feedJobs, id), data)
+  return { id, ...data }
+}
+
+export function subscribeFeedJob(
+  jobId: string,
+  onChange: (job: FeedJobDoc | null) => void,
+): Unsubscribe {
+  const db = getDb()
+  if (!db) {
+    onChange(null)
+    return () => undefined
+  }
+  return onSnapshot(doc(db, COLLECTIONS.feedJobs, jobId), (snap) => {
+    if (!snap.exists()) {
+      onChange(null)
+      return
+    }
+    const d = snap.data() as Omit<FeedJobDoc, 'id'>
+    onChange({
+      id: snap.id,
+      kind: d.kind,
+      month: d.month,
+      status: d.status,
+      error: d.error ?? null,
+      detail: d.detail ?? null,
+      source: d.source ?? 'month-nav',
+      notifyJid: d.notifyJid ?? FOOD_CHAT_JID,
+      updatedAt: d.updatedAt,
+      writeToken: d.writeToken,
+    })
+  })
+}
 
 export async function fetchPeople(db: Firestore): Promise<Person[]> {
   const snap = await getDocs(collection(db, COLLECTIONS.people))

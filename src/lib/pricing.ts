@@ -98,6 +98,22 @@ export function buildOrderDoc(payload: UpsertOrderPayload, menu: MenuItem[]): im
   }
 }
 
+/** Shorten verbose feed remarks for UI, e.g. matched menuPhotos/menu_2026-11-02_… → matched menu · 11-02 */
+export function shortenRemark(remark: string | null | undefined): string | null {
+  if (!remark?.trim()) return null
+  let s = remark.trim()
+  s = s.replace(
+    /matched\s+menuPhotos\/menu_(\d{4})-(\d{2})-(\d{2})(?:_\d+)?/gi,
+    (_m, _y, mo, day) => `matched menu · ${mo}-${day}`,
+  )
+  s = s.replace(
+    /covering\s+menuPhotos\/menu_(\d{4})-(\d{2})-(\d{2})(?:_\d+)?(?:\s*\(soft match\))?/gi,
+    (_m, _y, mo, day) => `matched menu · ${mo}-${day}`,
+  )
+  s = s.replace(/menuPhotos\/menu_(\d{4})-(\d{2})-(\d{2})(?:_\d+)?/gi, (_m, _y, mo, day) => `menu · ${mo}-${day}`)
+  return s
+}
+
 export function formatOrderLine(order: FoodOrderView): string {
   const d = order.date.slice(8, 10) + '/' + order.date.slice(5, 7)
   const parts = [order.dish]
@@ -105,11 +121,12 @@ export function formatOrderLine(order: FoodOrderView): string {
   if (order.drink) parts.push(`+ ${order.drink}`)
   if (order.extras.length) parts.push(order.extras.join(', '))
   const dish = parts.join(' ')
+  const remark = shortenRemark(order.remark)
   if (order.status === 'unpriced' || !order.onMenu) {
-    const remark = order.remark && order.remark.includes('未計價') ? order.remark : [order.remark, '未計價'].filter(Boolean).join(', ')
-    return `${d} ${dish}${remark ? `, ${remark}` : ', 未計價'}`
+    const r = remark && remark.includes('未計價') ? remark : [remark, '未計價'].filter(Boolean).join(', ')
+    return `${d} ${dish}${r ? `, ${r}` : ', 未計價'}`
   }
-  const suffix = order.remark ? ` (${order.remark})` : ''
+  const suffix = remark ? ` (${remark})` : ''
   return `${d} ${dish} - $${order.amount}${suffix}`
 }
 
