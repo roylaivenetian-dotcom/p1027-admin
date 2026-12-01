@@ -9,11 +9,17 @@ import './App.css'
 
 type Tab = 'food' | 'leave' | 'menu'
 
+function tabFromHash(): Tab {
+  if (window.location.hash === '#leave') return 'leave'
+  if (window.location.hash === '#menu') return 'menu'
+  return 'food'
+}
+
 export default function App() {
   const today = hktParts()
   const [year, setYear] = useState(2026)
   const [month, setMonth] = useState(11)
-  const [tab, setTab] = useState<Tab>('food')
+  const [tab, setTab] = useState<Tab>(tabFromHash)
   const data = useWorkplaceData(year, month)
 
   return (
@@ -28,7 +34,7 @@ export default function App() {
             Food summary
           </button>
           <button type="button" className={tab === 'leave' ? 'active' : ''} onClick={() => setTab('leave')}>
-            Leave
+            Leave Record
           </button>
           <button type="button" className={tab === 'menu' ? 'active' : ''} onClick={() => setTab('menu')}>
             Menu
@@ -69,13 +75,25 @@ export default function App() {
         )}
         {tab === 'leave' && (
           <LeavePanel
-            people={data.people}
+            year={year}
+            month={month}
+            onMonthChange={(y, m) => {
+              setYear(y)
+              setMonth(m)
+            }}
             leave={data.leave}
-            onSubmit={(p) => data.createLeave(p)}
-            onCancel={data.cancelLeave}
+            loading={data.status.startsWith('Loading') || data.status.includes('connecting')}
           />
         )}
-        {tab === 'menu' && <MenuAdmin menu={data.menu} onSave={data.saveMenu} />}
+        {tab === 'menu' && (
+          <MenuAdmin
+            photos={data.menuPhotos}
+            onRefresh={data.refreshMenuData}
+            onSavePhoto={data.savePhoto}
+            onCloseOpenEndedBefore={data.closeOpenEndedBefore}
+            onDeletePhoto={data.deletePhoto}
+          />
+        )}
       </main>
     </div>
   )

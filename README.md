@@ -20,9 +20,16 @@ Prefers live `orders` / `leaveRequests`; falls back to local mock with the **sam
 | Collection | Role |
 |------------|------|
 | `orders` | Daily lunch lines from WhatsApp |
-| `leaveRequests` | Leave applications |
+| `leaveRequests` | Leave records from WhatsApp |
 | `weeklyReports` | Friday rollups |
-| `people` / `menuItems` | Optional directory + pricing menu |
+| `menuPhotos` | Dated menu photos only (image + effectiveFrom / effectiveTo). No OCR. |
+| `people` / `menuItems` | Optional directory. Pricing is not edited on the Menu tab. |
+
+## Menu tab
+
+Photo + dates only. Paste or upload a menu image, set `effectiveFrom` and an optional `effectiveTo` (Asia/Hong_Kong). A mid-week upload closes older open-ended photos the day before and keeps those documents for earlier days. The list shows thumbnails; click opens a full-size lightbox (backdrop, Esc, or ×). Delete and date edits touch that one photo.
+
+The Grok bot matches WhatsApp orders to the covering photo’s weekday column (Mon–Sat). Meal **HK$50**, soup **free**, drink **+HK$5**. There is no OCR, dish checklist, or `menuVisionJobs` step in this UI.
 
 ## Pricing
 

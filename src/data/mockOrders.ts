@@ -80,27 +80,5 @@ export const MOCK_FOOD_ORDERS: FoodOrderDoc[] = [
 
 export const MOCK_ORDER_VIEWS = MOCK_FOOD_ORDERS.map(toOrderView)
 
-export const MOCK_LEAVE: LeaveRecordDoc[] = [
-  {
-    id: 'Ken_2026-12_family',
-    person: 'Ken',
-    month: '2026-12',
-    type: 'leave',
-    dates: ['2026-12-08', '2026-12-09'],
-    note: 'Family trip',
-    sourceJid: null,
-    sourceMessageId: null,
-    updatedAt: '2026-11-01T10:00:00+08:00',
-  },
-  {
-    id: 'Roy_2026-12_yearend',
-    person: 'Roy',
-    month: '2026-12',
-    type: 'leave',
-    dates: ['2026-12-24', '2026-12-25', '2026-12-26', '2026-12-29', '2026-12-30', '2026-12-31'],
-    note: 'Year-end break',
-    sourceJid: null,
-    sourceMessageId: null,
-    updatedAt: '2026-11-01T11:00:00+08:00',
-  },
-]
+/** Leave is read from Firestore `leaveRequests`. No sample applications. */
+export const MOCK_LEAVE: LeaveRecordDoc[] = []

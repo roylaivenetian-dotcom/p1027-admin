@@ -4,6 +4,7 @@ import type {
   FoodOrderDoc,
   LeaveRecordDoc,
   MenuItem,
+  MenuPhotoDoc,
   Person,
   UpsertOrderPayload,
 } from '../types'
@@ -20,11 +21,16 @@ import {
   resetMockData,
 } from '../services/store'
 import {
+  closeOpenEndedMenuPhotosBefore,
+  deleteMenuPhotoDoc,
   fetchLeaveForMonth,
   fetchMenu,
+  fetchMenuPhotos,
   fetchPeople,
+  saveMenuPhotoDoc,
   subscribeFoodOrdersMonth,
   tryGetDb,
+  type SaveMenuPhotoInput,
 } from '../services/firestoreData'
 import { firebaseConfigured, firebaseConfigSummary } from '../lib/firebase'
 import { comingMonthKey, monthKey } from '../lib/dates'
@@ -34,6 +40,7 @@ export type DataSource = 'firestore' | 'mock'
 export function useWorkplaceData(year: number, month: number) {
   const [people, setPeople] = useState<Person[]>(SEED_PEOPLE)
   const [menu, setMenu] = useState<MenuItem[]>(SEED_MENU)
+  const [menuPhotos, setMenuPhotos] = useState<MenuPhotoDoc[]>([])
   const [orders, setOrders] = useState<FoodOrderDoc[]>(MOCK_FOOD_ORDERS)
   const [leave, setLeave] = useState<LeaveRecordDoc[]>(MOCK_LEAVE)
   const [source, setSource] = useState<DataSource>('mock')
@@ -100,6 +107,13 @@ export function useWorkplaceData(year: number, month: number) {
         const [p, m] = probe
         if (p.length) setPeople(p)
         if (m.length) setMenu(m)
+        void fetchMenuPhotos(db)
+          .then((photos) => {
+            if (!cancelled) setMenuPhotos(photos)
+          })
+          .catch((err) => {
+            console.warn('menuPhotos', err)
+          })
 
         let gotLiveOrders = false
         unsubOrders = subscribeFoodOrdersMonth(
@@ -115,11 +129,11 @@ export function useWorkplaceData(year: number, month: number) {
               setStatus(`Live Firestore · ${firebaseConfigSummary()}`)
               setError(null)
             } else if (!gotLiveOrders) {
-              // Empty month — keep mock for UX until bot writes
-              const s = getState()
-              setOrders(s.orders)
-              setSource('mock')
-              setStatus(`Firestore empty month · mock preview (${firebaseConfigSummary()})`)
+              gotLiveOrders = true
+              setOrders([])
+              setSource('firestore')
+              setStatus(`Live Firestore · ${firebaseConfigSummary()}`)
+              setError(null)
             }
           },
           (err) => {
@@ -137,10 +151,8 @@ export function useWorkplaceData(year: number, month: number) {
           )
           if (!cancelled) {
             const merged = [...leaveRows[0], ...leaveRows[1]]
-            if (merged.length) {
-              const byId = new Map(merged.map((l) => [l.id, l]))
-              setLeave([...byId.values()])
-            }
+            const byId = new Map(merged.map((l) => [l.id, l]))
+            setLeave([...byId.values()])
           }
         } catch {
           /* leave optional */
@@ -163,9 +175,35 @@ export function useWorkplaceData(year: number, month: number) {
   const cancelLeave = useCallback((id: string) => localCancelLeave(id), [])
   const saveMenu = useCallback((next: MenuItem[]) => localSaveMenu(next), [])
 
+  const refreshMenuData = useCallback(async () => {
+    const db = tryGetDb()
+    if (!db) return
+    const photos = await fetchMenuPhotos(db)
+    setMenuPhotos(photos)
+  }, [])
+
+  const savePhoto = useCallback(async (input: SaveMenuPhotoInput) => {
+    const db = tryGetDb()
+    if (!db) throw new Error('Firestore not configured')
+    await saveMenuPhotoDoc(db, input)
+  }, [])
+
+  const closeOpenEndedBefore = useCallback(async (newStart: string) => {
+    const db = tryGetDb()
+    if (!db) throw new Error('Firestore not configured')
+    await closeOpenEndedMenuPhotosBefore(db, newStart)
+  }, [])
+
+  const deletePhoto = useCallback(async (id: string) => {
+    const db = tryGetDb()
+    if (!db) throw new Error('Firestore not configured')
+    await deleteMenuPhotoDoc(db, id)
+  }, [])
+
   return {
     people,
     menu,
+    menuPhotos,
     orders,
     leave,
     source,
@@ -175,6 +213,10 @@ export function useWorkplaceData(year: number, month: number) {
     createLeave,
     cancelLeave,
     saveMenu,
+    refreshMenuData,
+    savePhoto,
+    closeOpenEndedBefore,
+    deletePhoto,
     resetMockData,
   }
 }

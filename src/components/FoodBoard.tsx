@@ -18,7 +18,7 @@ export function FoodBoard({ year, month, onMonthChange, people, orders }: Props)
 
   return (
     <section className="food-board">
-      <MonthNav year={year} month={month} onChange={onMonthChange} />
+      <MonthNav year={year} month={month} onChange={onMonthChange} jobKind="food" />
       <div className="week-grid">
         {weeks.map((week) => {
           const weekOrders = views.filter((o) => inRange(o.date, week.start, week.end))

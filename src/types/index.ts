@@ -22,6 +22,26 @@ export interface MenuItem {
 }
 
 /**
+ * Firestore `menuPhotos/{id}` — dated menu photos. No OCR fields.
+ * Grok bot picks the photo whose [effectiveFrom, effectiveTo] covers the order date,
+ * then matches the WhatsApp line to that photo's weekday column (Mon–Sat).
+ */
+export interface MenuPhotoDoc {
+  id: string
+  /** Inclusive start date YYYY-MM-DD (HKT) */
+  effectiveFrom: string
+  /** Inclusive end date YYYY-MM-DD, or null = open-ended */
+  effectiveTo: string | null
+  imageDataUrl: string | null
+  imageUrl: string | null
+  contentType: string | null
+  byteLength: number | null
+  note: string | null
+  updatedAt: string
+  writeToken?: string
+}
+
+/**
  * Firestore `orders/{orderId}` — written by whatsapp-food-feed.
  */
 export interface FoodOrderDoc {
@@ -49,8 +69,11 @@ export interface LeaveRecordDoc {
   person: string
   /** YYYY-MM */
   month: string
+  /** sick / annual, or anything else (CL, BL, special) shown as Other */
   type: string
   dates: string[]
+  /** AM or PM when the WhatsApp note was a half day */
+  halfDay?: string | boolean | null
   note: string | null
   sourceJid: string | null
   sourceMessageId: string | null
