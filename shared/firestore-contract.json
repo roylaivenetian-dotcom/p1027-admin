@@ -33,6 +33,21 @@
         "updatedAt": "ISO string"
       }
     },
+    "menuPhotos": {
+      "docId": "menu_{effectiveFrom}_{timestamp}",
+      "fields": {
+        "effectiveFrom": "YYYY-MM-DD HKT inclusive",
+        "effectiveTo": "YYYY-MM-DD inclusive or null (open-ended)",
+        "imageDataUrl": "JPEG data URL or null",
+        "imageUrl": "HTTPS or null",
+        "contentType": "image/jpeg",
+        "byteLength": "number|null",
+        "note": "string|null",
+        "updatedAt": "ISO string",
+        "writeToken": "required on client create/update"
+      },
+      "notes": "Photo + dates only. No OCR text. Bot matches WhatsApp to the covering photo weekday column."
+    },
     "weeklyReports": {
       "docId": "{weekStart}_{weekEnd}",
       "fields": ["weekId", "weekStart", "weekEnd", "timezone", "personTotals", "grandTotal", "orders", "generatedAt", "updatedAt", "note?"]
